@@ -1,4 +1,7 @@
 require("dotenv").config();
+
+
+const stripe = require("stripe")(`${process.env.STRIPE_KEY}`);
 const express = require("express");
 const cors = require("cors");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
@@ -78,8 +81,10 @@ async function run() {
     const BookCurier = client.db("BookCurier");
 
     const allUsers = BookCurier.collection("allUsers");
-
     const allBooks = BookCurier.collection("allBooks");
+
+    const allOrders = BookCurier.collection("allOrders");
+    const paymetCollection = BookCurier.collection("paymetCollection");
 
     // save all user data  && post method
 
@@ -122,11 +127,21 @@ async function run() {
       });
     });
 
+    // all books save data base  && post method
+
+    app.post("/all-orders", async (req, res) => {
+      const data = req.body;
+
+      const result = await allOrders.insertOne(data);
+
+      res.send(result);
+    });
+
     // all book unpublish data base  && patch method
 
     app.patch("/unpublish/:id", async (req, res) => {
       const id = req.params.id;
-      console.log(id);
+
       const result = await allBooks.updateOne(
         { _id: new ObjectId(id) },
         {
@@ -135,7 +150,7 @@ async function run() {
           },
         }
       );
-      console.log(result);
+
       res.send(result);
     });
 
@@ -143,19 +158,15 @@ async function run() {
 
     app.delete("/delete/:id", async (req, res) => {
       const id = req.params.id;
-      console.log(id);
-      const result = await allBooks.deleteOne(
-        { _id: new ObjectId(id) }    
-      );
-      console.log(result);
-      res.send(result);
+
+      const result = await allBooks.deleteOne({ _id: new ObjectId(id) });
     });
 
     // all book unpublish data base  && patch method
 
     app.patch("/publish/:id", async (req, res) => {
       const id = req.params.id;
-      console.log(id);
+
       const result = await allBooks.updateOne(
         { _id: new ObjectId(id) },
         {
@@ -164,7 +175,7 @@ async function run() {
           },
         }
       );
-      console.log(result);
+
       res.send(result);
     });
 
@@ -239,6 +250,58 @@ async function run() {
       });
     });
 
+    // patch for cancle order
+
+    app.patch("/cancle-order/:id", async (req, res) => {
+      const id = req.params.id;
+
+      const result = await allOrders.updateOne(
+        { bookId: id },
+        {
+          $set: {
+            status: "canceled",
+          },
+        }
+      );
+
+      res.send(result);
+    });
+
+    // patch for cancle order from lobrarian
+
+    app.patch("/cancel-order-librarian/:id", async (req, res) => {
+      const id = req.params.id;
+
+      const result = await allOrders.updateOne(
+        { _id: new ObjectId(id) },
+        {
+          $set: {
+            status: "canceled",
+          },
+        }
+      );
+
+      res.send(result);
+    });
+
+    // patch for cancle order from lobrarian
+
+    app.patch("/cancel-status-librarian/:id", async (req, res) => {
+      const id = req.params.id;
+      const { value } = req.body;
+
+      const result = await allOrders.updateOne(
+        { _id: new ObjectId(id) },
+        {
+          $set: {
+            status: value,
+          },
+        }
+      );
+
+      res.send(result);
+    });
+
     // get the login user
     app.get("/login-user-role/:email", async (req, res) => {
       const email = req.params.email;
@@ -247,12 +310,43 @@ async function run() {
       res.send(result);
     });
 
+    // all books Edit data base  && patch method
+
+    app.get("/book-details/:id", async (req, res) => {
+      const id = req.params.id;
+
+      const findOne = await allBooks.findOne({ _id: new ObjectId(id) });
+
+      res.send(findOne);
+    });
+
     // get the All book from database
     app.get("/all-books", async (req, res) => {
       const result = await allBooks.find().toArray();
-      // console.log(result);
+
       res.send(result);
     });
+
+    // get the All book from database
+    app.get("/all-cards", async (req, res) => {
+      const result = await allBooks.find().toArray();
+
+      res.send(result);
+    });
+
+    // get the All book from database
+    app.get("/all-orders", async (req, res) => {
+      const result = await allOrders.find().toArray();
+
+      res.send(result);
+    });
+
+    // // get the for visuals book from database
+    // app.get("/books", async (req, res) => {
+    //   const result = await allBooks.find().toArray();
+    //   console.log(result);
+    //   res.send(result);
+    // });
 
     // get the All users from database
     app.get("/all-users/:email", async (req, res) => {
@@ -274,6 +368,128 @@ async function run() {
       const result = await allBooks.findOne({ _id: new ObjectId(id) });
 
       res.send(result);
+    });
+
+    // get all my invoice from database
+    app.get("/all-invoice/:email", async (req, res) => {
+      const email = req.params.email;
+      const result = await paymetCollection
+        .find({
+          customer_email: email,
+        })
+        .toArray();
+
+      res.send(result);
+    });
+
+    // get the  book from database
+    app.get("/data-for-payment/:id", async (req, res) => {
+      const id = req.params.id;
+      const result = await allOrders.findOne({
+        bookId: id,
+      });
+
+      res.send(result);
+    });
+
+    // payment
+
+    app.post("/create-checkout-session", async (req, res) => {
+      const paymentInfo = req.body;
+
+      console.log(paymentInfo);
+      const session = await stripe.checkout.sessions.create({
+        line_items: [
+          {
+            // Provide the exact Price ID (for example, price_1234) of the product you want to sell
+            price_data: {
+              currency: "usd",
+              product_data: {
+                name: paymentInfo?.bookName,
+              },
+              unit_amount: paymentInfo?.bookPrice * 100,
+            },
+            quantity: 1,
+          },
+        ],
+        customer_email: paymentInfo?.userEmail,
+        mode: "payment",
+        metadata: {
+          bookId: paymentInfo?.bookId,
+          customerNumber: paymentInfo?.customerNumber,
+          orderId: paymentInfo?.orderId,
+          bookName: paymentInfo?.bookName,
+        },
+
+        success_url: `${process.env.CLIENT_DOMAIN}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.CLIENT_DOMAIN}/dashboard`,
+      });
+      res.send({ url: session.url });
+    });
+
+    // after Payment
+
+    app.post("/payment-success", async (req, res) => {
+      const { sessionID } = req.body;
+
+      try {
+        const session = await stripe.checkout.sessions.retrieve(sessionID);
+
+        const checkPayment = await paymetCollection.findOne({
+          Transaction: session.payment_intent,
+        });
+
+        if (session.status === "complete" && !checkPayment) {
+          const orderInfo = {
+            booktId: session.metadata.bookId,
+            bookName: session.metadata.bookName,
+            Transaction: session.payment_intent,
+            customer_email: session.customer_details.email,
+            status: "pending",
+            customer_name: session.customer_details.name,
+            price: session.amount_total / 100,
+            paymentDate: new Date().toLocaleDateString(),
+          };
+
+          const result = await paymetCollection.insertOne(orderInfo);
+
+          if (result) {
+            const PaidPayment = await allOrders.updateOne(
+              { bookId: session.metadata.bookId },
+              {
+                $set: {
+                  Payment: "Paid",
+                },
+              }
+            );
+
+            console.log("paid succe", PaidPayment);
+          }
+
+          const paymentTnx = await paymetCollection.findOne({
+            Transaction: session.payment_intent,
+          });
+          console.log(paymentTnx);
+          // res.send({ result});
+          // res.send();
+          //  await plants.updateOne(
+          //    { _id: new ObjectId(session.metadata.ID) },
+
+          //    {
+          //      $inc: { Quantity: -1 },
+          //    }
+          //  );
+
+          res.send({
+            TransactionID: session.payment_intent,
+            orderID: result.insertedId,
+            paymentTnx,
+            session,
+          });
+        }
+      } catch (error) {
+        console.log(error);
+      }
     });
 
     console.log(
