@@ -49,12 +49,12 @@ const verifyJWT = async (req, res, next) => {
 
     // role veryfy
 
-//     const verifyADMIN = async(req,res,next)=>{
-//       const email = req.tokenEmail
-//       const user = await userCollection.findOne(email)
-//       if(!user || user?.role !== "admin")return res.status(403).send({message:"role",role:user?.role})
-// next()
-//     }
+    const verifyADMIN = async(req,res,next)=>{
+      const email = req.tokenEmail
+      const user = await userCollection.findOne(email)
+      if(!user || user?.role !== "admin")return res.status(403).send({message:"role",role:user?.role})
+next()
+    }
 
 
 // data base 
@@ -82,9 +82,21 @@ async function run() {
 
     const allUsers = BookCurier.collection("allUsers");
     const allBooks = BookCurier.collection("allBooks");
-
+    const addToWhiteList = BookCurier.collection("addToWhiteList");
     const allOrders = BookCurier.collection("allOrders");
     const paymetCollection = BookCurier.collection("paymetCollection");
+
+    //
+
+    // role veryfy
+
+    const verifyADMIN = async (req, res, next) => {
+      const email = req.tokenEmail;
+      const user = await allUsers.findOne(email);
+      if (!user || user?.role !== "admin")
+        return res.status(403).send({ message: "role", role: user?.role });
+      next();
+    };
 
     // save all user data  && post method
 
@@ -121,6 +133,18 @@ async function run() {
       const data = req.body;
 
       const result = await allBooks.insertOne(data);
+
+      res.send({
+        message: "resigter sucessful",
+      });
+    });
+
+    // all whiteList books save data base  && post method
+
+    app.post("/all-whiteList-books", async (req, res) => {
+      const data = req.body;
+
+      const result = await addToWhiteList.insertOne(data);
 
       res.send({
         message: "resigter sucessful",
@@ -337,6 +361,13 @@ async function run() {
     // get the All book from database
     app.get("/all-orders", async (req, res) => {
       const result = await allOrders.find().toArray();
+
+      res.send(result);
+    });
+
+    // get the All whitelist book from database
+    app.get("/all-whiteList-books", async (req, res) => {
+      const result = await addToWhiteList.find().toArray();
 
       res.send(result);
     });
