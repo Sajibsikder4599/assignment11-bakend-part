@@ -5,7 +5,7 @@ const stripe = require("stripe")(`${process.env.STRIPE_KEY}`);
 const express = require("express");
 const cors = require("cors");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
-const serviceAccount = require(process.env.GOOGLE_APPLICATION_CREDENTIALS);
+// const serviceAccount = require(process.env.GOOGLE_APPLICATION_CREDENTIALS);
 
 const admin = require("firebase-admin");
 
@@ -13,48 +13,48 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 
-
-
 app.use(
   cors({
-    
+    origin: "*", 
+    credentials: true,
+  
   })
 );
 
 app.use(express.json());
 
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-});
+// admin.initializeApp({
+//   credential: admin.credential.cert(serviceAccount),
+// });
 
 
 
 // jwt middlewares
-const verifyJWT = async (req, res, next) => {
-  const token = req?.headers?.authorization?.split(' ')[1]
-  console.log(token)
-  if (!token) return res.status(401).send({ message: 'Unauthorized Access!' })
-  try {
-    const decoded = await admin.auth().verifyIdToken(token)
-    req.tokenEmail = decoded.email
-    console.log(decoded);
-    next()
-  } catch (err) {
-    console.log(err)
-    return res.status(401).send({ message: 'Unauthorized Access!', err })
-  }
-}
+// const verifyJWT = async (req, res, next) => {
+//   const token = req?.headers?.authorization?.split(' ')[1]
+ 
+//   if (!token) return res.status(401).send({ message: 'Unauthorized Access!' })
+//   try {
+//     const decoded = await admin.auth().verifyIdToken(token)
+//     req.tokenEmail = decoded.email
+  
+//     next()
+//   } catch (err) {
+   
+//     return res.status(401).send({ message: 'Unauthorized Access!', err })
+//   }
+// }
 
 
 
     // role veryfy
 
-    const verifyADMIN = async(req,res,next)=>{
-      const email = req.tokenEmail
-      const user = await userCollection.findOne(email)
-      if(!user || user?.role !== "admin")return res.status(403).send({message:"role",role:user?.role})
-next()
-    }
+//     const verifyADMIN = async(req,res,next)=>{
+//       const email = req.tokenEmail
+//       const user = await userCollection.findOne(email)
+//       if(!user || user?.role !== "admin")return res.status(403).send({message:"role",role:user?.role})
+// next()
+//     }
 
 
 // data base 
@@ -92,7 +92,7 @@ async function run() {
 
     const verifyADMIN = async (req, res, next) => {
       const email = req.tokenEmail;
-      const user = await allUsers.findOne(email);
+      const user = await allUsers.findOne({email});
       if (!user || user?.role !== "admin")
         return res.status(403).send({ message: "role", role: user?.role });
       next();
@@ -184,6 +184,7 @@ async function run() {
       const id = req.params.id;
 
       const result = await allBooks.deleteOne({ _id: new ObjectId(id) });
+      res.send(result);
     });
 
     // all book unpublish data base  && patch method
@@ -355,7 +356,7 @@ async function run() {
     app.get("/all-cards", async (req, res) => {
       const result = await allBooks.find().toArray();
 
-      res.send(result);
+     res.json(result);
     });
 
     // get the All book from database
@@ -375,7 +376,7 @@ async function run() {
     // // get the for visuals book from database
     // app.get("/books", async (req, res) => {
     //   const result = await allBooks.find().toArray();
-    //   console.log(result);
+    //  
     //   res.send(result);
     // });
 
@@ -389,7 +390,7 @@ async function run() {
       };
       const result = await allUsers.find(query).toArray();
 
-      // console.log(result);
+ ;
       res.send(result);
     });
 
@@ -428,7 +429,7 @@ async function run() {
     app.post("/create-checkout-session", async (req, res) => {
       const paymentInfo = req.body;
 
-      console.log(paymentInfo);
+
       const session = await stripe.checkout.sessions.create({
         line_items: [
           {
@@ -494,13 +495,13 @@ async function run() {
               }
             );
 
-            console.log("paid succe", PaidPayment);
+        
           }
 
           const paymentTnx = await paymetCollection.findOne({
             Transaction: session.payment_intent,
           });
-          console.log(paymentTnx);
+        
           // res.send({ result});
           // res.send();
           //  await plants.updateOne(
@@ -519,7 +520,7 @@ async function run() {
           });
         }
       } catch (error) {
-        console.log(error);
+   ;
       }
     });
 
@@ -543,14 +544,12 @@ run().catch(console.dir);
 
 
 // express 
-
-app.get("/", (req, res) => {
-  res.send("Hello World!");
-});
-
 app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`);
+  console.log(`Server running on port ${port}`);
 });
+
+
+module.exports = app;
 
 // libaryUser
 // ZWL00qJwiZU46o5n
